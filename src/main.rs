@@ -115,6 +115,35 @@ mod tests {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
+    /// A 401 from Divine must be distinguishable from a 401 the upstream
+    /// returned, because upstream statuses are forwarded verbatim.
+    #[actix_web::test]
+    async fn divine_rejections_carry_a_challenge_and_code() {
+        let app =
+            aw_test::init_service(App::new().app_data(test_state()).configure(configure_app)).await;
+        let response = aw_test::call_service(
+            &app,
+            aw_test::TestRequest::post()
+                .uri("/openai/v1/responses")
+                .set_payload("{}")
+                .to_request(),
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::WWW_AUTHENTICATE)
+                .and_then(|value| value.to_str().ok()),
+            Some(r#"Bearer realm="divine", error="invalid_token""#)
+        );
+
+        let body: serde_json::Value = aw_test::read_body_json(response).await;
+        assert_eq!(body["code"], "invalid_api_key");
+        assert_eq!(body["error"], "Invalid or missing API key.");
+    }
+
     #[actix_web::test]
     async fn a_valid_token_is_forwarded_to_the_upstream() {
         let app =

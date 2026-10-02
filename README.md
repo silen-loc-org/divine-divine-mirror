@@ -37,6 +37,22 @@ Authorization: Bearer <API_KEY>
 random 64-character key at startup and logs it. The health and version
 endpoints are intentionally unauthenticated.
 
+When a caller's key is missing or wrong, Divine answers `401` with an RFC 6750
+challenge and a stable error code:
+
+```json
+{ "error": "Invalid or missing API key.", "code": "invalid_api_key" }
+```
+
+```
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer realm="divine", error="invalid_token"
+```
+
+This matters because upstream statuses are forwarded verbatim, so a `401` from
+the upstream is otherwise indistinguishable from one Divine minted. The
+`WWW-Authenticate` header and the `code` field are the reliable tells.
+
 ## Environment variables
 
 | Variable | Default | Description |

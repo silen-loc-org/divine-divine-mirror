@@ -31,8 +31,7 @@ pub async fn proxy(
     body: Bytes,
 ) -> Result<HttpResponse, Error> {
     if !crate::auth::is_authorized(&req, state.config.api_key()) {
-        return Ok(HttpResponse::Unauthorized()
-            .json(serde_json::json!({"error": "Invalid or missing API key."})));
+        return Ok(unauthorized());
     }
 
     let method = reqwest::Method::from_bytes(req.method().as_str().as_bytes())
@@ -59,6 +58,24 @@ pub async fn proxy(
         }
     };
     Ok(forward(response))
+}
+
+/// Rejects a caller whose bearer key is missing or wrong.
+///
+/// Divine forwards upstream statuses verbatim, so a caller cannot otherwise tell
+/// a 401 minted here from a 401 the upstream returned. The RFC 6750 challenge
+/// and the `code` field are what make the difference visible to clients; the
+/// upstream never sends either.
+fn unauthorized() -> HttpResponse {
+    HttpResponse::Unauthorized()
+        .insert_header((
+            header::WWW_AUTHENTICATE,
+            r#"Bearer realm="divine", error="invalid_token""#,
+        ))
+        .json(serde_json::json!({
+            "error": "Invalid or missing API key.",
+            "code": "invalid_api_key",
+        }))
 }
 
 fn upstream_url(base_url: &str, path: &str, query: &str) -> String {
