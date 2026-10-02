@@ -1,0 +1,19 @@
+[env]
+PORT = "9090"
+API_KEY = "divine-local"
+
+[tools]
+rust = "stable"
+cargo-binstall = "latest"
+
+[tasks.run]
+run = "cargo run"
+
+[tasks.verify]
+run = ["cargo fmt --check", "cargo clippy --all-targets -- -D warnings", "cargo test"]
+
+[tasks.test]
+run = "cargo test"
+
+[tasks.fmt]
+run = "cargo fmt"
